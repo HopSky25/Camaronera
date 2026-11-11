@@ -44,6 +44,21 @@ class TestDashboardProveedores(HttpCase):
                 "lb": 0.0, "incumplidos": 0, "en_curso": 0,
                 "pesos": {"rendimiento": 45, "clase_a": 25, "cumplimiento": 30}}
 
+    def test_llegada_tras_login(self):
+        """Con tablero, la empacadora entra a la portada; sin datos, a Mi panel."""
+        usuario = self.env["res.users"].search([("login", "=", "emp.dbp")])
+        principal = self.env["website"]._shrimp_main_site()
+        cls_r = type(self.R)
+        filas = [_fila(self.prov_bueno)]
+        with patch.object(cls_r, "ranking", lambda s, e, orden="puntaje": self._ranking_falso(filas)), \
+                patch.object(cls_r, "por_talla", lambda s, e, p: {"filas": [], "total_lb": 0.0,
+                                                                   "mejor": None, "lotes": 0}):
+            self.assertEqual(principal._shrimp_login_landing(usuario), "/")
+            filas[:] = []
+            self.assertEqual(principal._shrimp_login_landing(usuario), "/my/dashboard")
+        # La camaronera no tiene ese tablero: sigue entrando a su panel.
+        self.assertEqual(principal._shrimp_login_landing(self.s["u_cam"]), "/my/dashboard")
+
     # ------------------------------------------------------------ M2
     def test_lider_necesita_puntaje(self):
         """Un proveedor con muestra pero sin rendimiento medido no encabeza."""

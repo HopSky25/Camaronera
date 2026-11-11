@@ -20,6 +20,18 @@ from odoo import api, models
 class Website(models.Model):
     _inherit = "website"
 
+    def _shrimp_login_landing(self, user):
+        """La empacadora que tiene tablero de proveedores entra a la portada,
+        que es donde está ese tablero (pedido de Carlos, 10-nov-2026: es lo
+        primero que tiene que ver). Sin compras verificadas el tablero no
+        existe, y entonces se queda el destino de siempre, Mi panel."""
+        destino = super()._shrimp_login_landing(user)
+        if destino == "/my/dashboard":
+            actor = user.sudo().shrimp_actor_partner_id
+            if self.env["shrimp.proveedor.ranking"].sudo().dashboard_para(actor):
+                return "/"
+        return destino
+
     @api.model
     def _shrimp_nav_entries(self, partner):
         entradas = super()._shrimp_nav_entries(partner)

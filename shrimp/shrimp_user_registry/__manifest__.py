@@ -21,7 +21,7 @@ referencia uuid para no exponer ids en URLs y API.
     'author': "Carlos Carballo",
 
     'category': 'Website',
-    'version': '19.0.1.15.0',
+    'version': '19.0.1.15.1',
     "installable": True,
     'application': True,
     'license': 'LGPL-3',
@@ -29,7 +29,14 @@ referencia uuid para no exponer ids en URLs y API.
     'depends': ["base", "website", "auth_signup", "portal", "contacts", "mail",],
 
     "assets": {
+        # Funciones de JavaScript que faltan en navegadores de antes de 2023
+        # (p. ej. Chrome 109 en Windows 7/8.1): sin ellas el editor de texto
+        # falla. Van primero para que estén antes de que nadie las use.
+        "web.assets_backend": [
+            ("prepend", "shrimp_user_registry/static/src/polyfills/navegadores_viejos.js"),
+        ],
         "web.assets_frontend": [
+            ("prepend", "shrimp_user_registry/static/src/polyfills/navegadores_viejos.js"),
             # Estilos base de las pantallas de registro (s-eyebrow, sf-banner,
             # shrimp-page...): antes dependían de la hoja del marketplace.
             "shrimp_user_registry/static/src/css/shrimp_base.css",

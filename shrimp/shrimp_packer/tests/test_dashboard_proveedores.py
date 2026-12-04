@@ -89,6 +89,24 @@ class TestDashboardProveedores(HttpCase):
         self.assertEqual(self.R._ofertas_por_proveedor(self.env["res.partner"]), {})
 
     # ------------------------------------------------------------ M3
+    def test_por_talla_clases_en_porcentaje(self):
+        """A, B y C salen en porcentaje sobre lo clasificado en cada talla."""
+        from types import SimpleNamespace as N
+        lineas = [N(size_code="U15", weight_lb=w, quality_class=c)
+                  for w, c in ((0.0, "a"), (9000.0, "b"), (1000.0, "c"))]
+        lineas += [N(size_code="20/30", weight_lb=w, quality_class=c)
+                   for w, c in ((920.0, "a"), (80.0, "b"))]
+        V = type(self.env["shrimp.verification"])
+        with patch.object(V, "search", lambda self, dom, **kw: [N(line_ids=lineas)]):
+            T = self.R.por_talla(self.emp, self.s["cam"])
+        filas = {f["talla"]: f for f in T["filas"]}
+        self.assertAlmostEqual(filas["U15"]["clase_a"], 0.0)
+        self.assertAlmostEqual(filas["U15"]["clase_b"], 90.0)
+        self.assertAlmostEqual(filas["U15"]["clase_c"], 10.0)
+        self.assertAlmostEqual(filas["20/30"]["clase_a"], 92.0)
+        self.assertAlmostEqual(filas["20/30"]["clase_b"], 8.0)
+        self.assertAlmostEqual(filas["20/30"]["clase_c"], 0.0)
+
     def test_regla_de_acceso(self):
         cls_r = type(self.R)
         with patch.object(cls_r, "dashboard_empacadora", lambda s, e: {"ok": e.id}):

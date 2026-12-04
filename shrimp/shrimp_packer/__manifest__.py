@@ -1,6 +1,6 @@
 {
     "name": "Camaronera — Empacadora y listas de precios",
-    "version": "19.0.1.21.1",
+    "version": "19.0.1.21.2",
     "summary": "Rol de empacadora, su perfil y las listas de precios que publica",
     "description": """
 Reproduce la lista de precios que las empacadoras reparten cada semana a las

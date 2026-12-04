@@ -120,8 +120,8 @@
                     <th>Parte del lote</th>
                     <th class="text-end">Libras</th>
                     <th class="text-end">Clase A</th>
-                    <th class="text-end">B</th>
-                    <th class="text-end">C</th>
+                    <th class="text-end">Clase B</th>
+                    <th class="text-end">Clase C</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -145,16 +145,16 @@
                       <td class="text-end">
                         <strong class="pk-rep-precio"><t t-esc="'{:.0f}'.format(t['clase_a'] or 0.0)"/> %</strong>
                       </td>
-                      <td class="text-end pk-muted" t-esc="'{:,.0f}'.format(t['b'])"/>
-                      <td class="text-end pk-muted" t-esc="'{:,.0f}'.format(t['c'])"/>
+                      <td class="text-end pk-muted"><t t-esc="'{:.0f}'.format(t['clase_b'] or 0.0)"/> %</td>
+                      <td class="text-end pk-muted"><t t-esc="'{:.0f}'.format(t['clase_c'] or 0.0)"/> %</td>
                     </tr>
                   </t>
                 </tbody>
               </table>
               <p class="pk-prov-n mt-2">
                 Sobre <t t-esc="'{:,.0f}'.format(T['total_lb'])"/> lb clasificadas en
-                <t t-esc="T['lotes']"/> lotes. La clase A de cada talla va sobre esa
-                talla, no sobre el lote.
+                <t t-esc="T['lotes']"/> lotes. Las clases A, B y C de cada talla van sobre
+                esa talla, no sobre el lote.
               </p>
             </div>
 

@@ -368,7 +368,11 @@ class ShrimpProveedorRanking(models.AbstractModel):
         total = sum(t["lb"] for t in acum.values()) or 0.0
         filas = []
         for t in acum.values():
+            # Las tres clases van en porcentaje sobre lo clasificado EN ESA talla
+            # (antes B y C salían en libras junto a la A en %, y se leía mal).
             t["clase_a"] = (100.0 * t["a"] / t["lb"]) if t["lb"] else None
+            t["clase_b"] = (100.0 * t["b"] / t["lb"]) if t["lb"] else None
+            t["clase_c"] = (100.0 * t["c"] / t["lb"]) if t["lb"] else None
             t["share"] = (100.0 * t["lb"] / total) if total else 0.0
             filas.append(t)
         filas.sort(key=lambda t: self._orden_talla(t["talla"]))

@@ -348,7 +348,7 @@
                   <div class="mt-2 small">
                     Adjudicadas <b t-esc="'{:,.0f}'.format(r.awarded_lb)"/> lb a $<t t-esc="'{:.2f}'.format(r.awarded_price)"/> = <b>$<t t-esc="'{:,.2f}'.format(r.awarded_amount)"/></b>
                     · Compra <b t-esc="r.transaction_id.name"/>
-                    · <a t-attf-href="/marketplace/verifications/pending/#{r.transaction_id.uuid_ref}">Registrar la liquidación de planta</a>
+                    · <a t-att-href="r.url_liquidacion()">Registrar la liquidación de planta</a>
                   </div>
                   <div class="mt-2 p-2 rounded" style="background:#fff;border:1px dashed #b9d9df">
                     <div class="small">
@@ -466,7 +466,8 @@
           <div class="ped-card" style="border-color:#14A0B0;background:#f0fafb">
             <div class="ped-big" style="color:#0e7e8c">¡Te adjudicaron <t t-esc="'{:,.0f}'.format(r.awarded_lb)"/> lb!</div>
             <div>A $<t t-esc="'{:.2f}'.format(r.awarded_price)"/> por libra: <b>$<t t-esc="'{:,.2f}'.format(r.awarded_amount)"/></b> · compra <t t-esc="r.transaction_id.name"/></div>
-            <div class="small text-muted mt-1">En la planta se registra la liquidación (peso, basura y clases) y tú la confirmas desde «Mis ventas».</div>
+            <div class="small text-muted mt-1">En la planta se registra la liquidación (peso, basura y clases) y tú la confirmas
+              <a t-if="r.url_liquidacion()" t-att-href="r.url_liquidacion()">aquí, con tu usuario de CamaronMarket</a>.</div>
             <div class="mt-2 p-2 rounded" style="background:#fff">
               <div><b>Pago:</b> vence el <t t-esc="r.payment_due_date and r.payment_due_date.strftime('%d/%m/%Y')"/> ·
                 <b t-esc="dict(r._fields['payment_state'].selection).get(r.payment_state)"/></div>

@@ -538,6 +538,15 @@ class ShrimpPedidoRespuesta(models.Model):
         for r in self:
             r.awarded_amount = (r.awarded_lb or 0.0) * (r.awarded_price or 0.0)
 
+    def url_liquidacion(self):
+        """La liquidación de planta (informe declarado por las partes) de la compra.
+        La carga la empacadora y la confirma la camaronera, cada una con su usuario."""
+        self.ensure_one()
+        ver = self.env["shrimp.verification"].sudo().search(
+            [("transaction_id", "=", self.transaction_id.id)], order="id desc", limit=1) \
+            if self.transaction_id else None
+        return "/marketplace/verifications/%s/declare" % ver.uuid_ref if ver else ""
+
     def es_vencido(self):
         self.ensure_one()
         return bool(self.state == "awarded" and self.payment_state == "pending" and self.payment_due_date

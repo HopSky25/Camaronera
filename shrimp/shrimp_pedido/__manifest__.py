@@ -1,6 +1,6 @@
 {
     "name": "CamaronMarket · Pedidos de camarón",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.0.1",
     "summary": "La empacadora pide camarón a las camaroneras que elige; ellas responden en un toque.",
     "description": """
 Pedido de camarón (pedido por Ecuamarisco, dic-2026)

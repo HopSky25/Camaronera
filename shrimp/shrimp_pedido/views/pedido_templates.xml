@@ -212,8 +212,10 @@
                 <div class="px-3 py-2 small fw-bold text-muted bg-light">Tus proveedores</div>
                 <t t-foreach="proveedores" t-as="c"><t t-call="shrimp_pedido.pedido_cam_fila"/></t>
               </t>
-              <div class="px-3 py-2 small fw-bold text-muted bg-light">Otras camaroneras</div>
-              <t t-foreach="otras" t-as="c"><t t-call="shrimp_pedido.pedido_cam_fila"/></t>
+              <t t-if="otras">
+                <div class="px-3 py-2 small fw-bold text-muted bg-light">Otras camaroneras</div>
+                <t t-foreach="otras" t-as="c"><t t-call="shrimp_pedido.pedido_cam_fila"/></t>
+              </t>
             </div>
             <div class="small text-muted mt-2"><i class="fa fa-whatsapp ped-ok"/> tiene celular para WhatsApp · <i class="fa fa-envelope-o"/> tiene correo</div>
           </div>
@@ -268,7 +270,9 @@
         <t t-if="error"><div class="alert alert-danger mt-2" t-esc="error"/></t>
         <t t-if="mensaje == 'publicado'">
           <div class="alert alert-success mt-2">
-            <b>Pedido publicado.</b> Ya les llegó por correo. Para avisar por WhatsApp, toca el botón verde de cada camaronera: se abre WhatsApp con el mensaje listo y solo tienes que enviarlo.
+            <b>Pedido publicado.</b>
+            <t t-if="p.invitacion_ids.filtered('email_sent')">Les avisamos por correo a quienes tienen correo.</t>
+            Para avisar por WhatsApp, toca el botón verde de cada camaronera: se abre WhatsApp con el mensaje listo y solo tienes que enviarlo.
           </div>
         </t>
 
@@ -438,7 +442,8 @@
       <t t-set="p" t-value="pedido"/>
       <div class="shrimp-bg"><div class="shrimp-page py-3" style="max-width:560px">
         <t t-if="error"><div class="alert alert-danger" t-esc="error"/></t>
-        <t t-if="mensaje == 'respondido'"><div class="alert alert-success"><b>¡Listo!</b> Tu respuesta le llegó a la empacadora. Te avisaremos si te adjudica.</div></t>
+        <t t-if="mensaje == 'respondido' and actual and actual.kind == 'none'"><div class="alert alert-success"><b>Gracias.</b> La empacadora ya sabe que no tienes camarón para este pedido.</div></t>
+        <t t-if="mensaje == 'respondido' and actual and actual.kind != 'none'"><div class="alert alert-success"><b>¡Listo!</b> Tu respuesta le llegó a la empacadora. Te avisaremos si te adjudica.</div></t>
         <t t-if="mensaje == 'pago'"><div class="alert alert-success"><b>Gracias.</b> Quedó confirmado que recibiste el pago.</div></t>
 
         <div class="ped-card">
@@ -496,12 +501,12 @@
         <t t-if="abierto and not mias.filtered(lambda r: r.state == 'awarded')">
           <div class="ped-card">
             <div class="ped-kicker mb-2">Responde en un toque</div>
-            <button type="button" class="ped-btn ped-si" onclick="pedAbrir('acepto')">✅ Acepto</button>
-            <button t-if="p.allow_counter" type="button" class="ped-btn ped-contra" onclick="pedAbrir('contra')">💬 Hago una contraoferta</button>
+            <button type="button" class="ped-btn ped-si" onclick="pedAbrir('acepto')"><i class="fa fa-check me-1"/> Acepto</button>
+            <button t-if="p.allow_counter" type="button" class="ped-btn ped-contra" onclick="pedAbrir('contra')"><i class="fa fa-comments-o me-1"/> Hago una contraoferta</button>
             <form t-attf-action="/pedido/#{inv.token}/responder" method="post">
               <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
               <input type="hidden" name="kind" value="none"/>
-              <button class="ped-btn ped-no">❌ No tengo</button>
+              <button class="ped-btn ped-no"><i class="fa fa-times me-1"/> No tengo</button>
             </form>
 
             <form id="ped_acepto" t-attf-action="/pedido/#{inv.token}/responder" method="post" style="display:none" class="mt-2">

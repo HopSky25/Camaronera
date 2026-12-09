@@ -184,6 +184,22 @@ class TestPedido(HttpCase):
         p.action_cerrar(self.emp)
         self.assertEqual(p.state, "closed")
 
+    def test_como_usuarios_reales(self):
+        """Lo que pasa en la vida real: adjudica la empacadora con su usuario de
+        portal, y una camaronera acepta desde su enlace como usuario público
+        (con asignación automática). Las pruebas como administrador no veían
+        que la alta del lote exige que el usuario sea el dueño."""
+        u_emp = self.env["res.users"].search([("login", "=", "emp.ped")])
+        publico = self.env.ref("base.public_user")
+        p = self._pedido(qty_lb=10000)
+        r = self._inv(p, self.cam1).with_user(publico).sudo().responder("accept", 6000)
+        tx = r.with_user(u_emp).sudo().action_adjudicar(self.emp, 6000)
+        self.assertEqual(tx.seller_partner_id, self.cam1)
+        p.auto_assign = True
+        r2 = self._inv(p, self.cam2).with_user(publico).sudo().responder("accept", 4000)
+        self.assertEqual(r2.state, "awarded")
+        self.assertEqual(p.state, "closed")
+
     def test_numeros_de_whatsapp(self):
         self.assertEqual(telefono_whatsapp(self.cam1), "593991234567")
         self.assertEqual(telefono_whatsapp(self.cam2), "")  # fijo 04-...

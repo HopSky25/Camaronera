@@ -35,7 +35,7 @@ import secrets
 from datetime import timedelta
 from urllib.parse import quote
 
-from odoo import api, fields, models, _
+from odoo import SUPERUSER_ID, api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
 from odoo.tools import float_compare, float_round
 
@@ -572,7 +572,12 @@ class ShrimpPedidoRespuesta(models.Model):
 
         engorde = self.env.ref("shrimp_marketplace.shrimp_stage_engorde", raise_if_not_found=False)
         gramos = (p.grams_min + p.grams_max) / 2.0 if (p.grams_min and p.grams_max) else (p.grams_min or p.grams_max)
-        lote = self.env["shrimp.product"].sudo().create({
+        # El lote es de la camaronera pero lo crea la plataforma: quien dispara la
+        # adjudicación es la empacadora (o el usuario público, si la camaronera
+        # aceptó desde su enlace con asignación automática), y la alta de
+        # productos desde el portal solo admite lotes a nombre propio. Se crea
+        # como superusuario, ya comprobado quién decide (action_adjudicar).
+        lote = self.env["shrimp.product"].with_user(SUPERUSER_ID).sudo().create({
             "name": _("%(talla)s %(pres)s · pedido %(ref)s de %(emp)s") % {
                 "talla": p.size_grade_id.name, "pres": dict(PRESENTATIONS).get(p.presentation, ""),
                 "ref": p.name, "emp": p.packer_partner_id.name},
@@ -592,7 +597,7 @@ class ShrimpPedidoRespuesta(models.Model):
         })
         # La compra se abre como siempre, con verificación declarada por las partes:
         # la empacadora registra su liquidación de planta y la camaronera la confirma.
-        producto = lote.with_context(shrimp_buyer_role="empacadora")
+        producto = lote.with_env(self.env).sudo().with_context(shrimp_buyer_role="empacadora")
         resultado = producto.start_verified_purchase(
             p.packer_partner_id, lb, None, mode="declared", declared_vals={"declared_source": "self"})
         tx = resultado["transaction"]

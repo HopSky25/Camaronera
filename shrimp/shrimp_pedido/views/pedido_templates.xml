@@ -1,0 +1,586 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+  <!-- Estilos del pedido. Pensado para el celular del camaronero: botones
+       grandes, una columna, nada que haya que ampliar con los dedos. -->
+  <template id="pedido_estilos" name="Pedido - estilos">
+    <style>
+      .ped-card{background:#fff;border:1px solid #dce4e8;border-radius:14px;padding:18px 20px;margin-bottom:16px}
+      .ped-kicker{font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#14A0B0;font-weight:700}
+      .ped-big{font-size:26px;font-weight:800;color:#123E5C;line-height:1.2}
+      .ped-dato{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #eef2f4}
+      .ped-dato:last-child{border-bottom:none}
+      .ped-dato span:first-child{color:#5a6b74}
+      .ped-dato span:last-child{font-weight:600;text-align:right}
+      .ped-btn{display:block;width:100%;padding:16px;border-radius:12px;font-size:19px;font-weight:700;border:2px solid transparent;margin-bottom:10px;text-align:center}
+      .ped-si{background:#14A0B0;color:#fff}
+      .ped-contra{background:#fff;color:#123E5C;border-color:#123E5C}
+      .ped-no{background:#fff;color:#9a3a2a;border-color:#e3c1bb}
+      .ped-barra{height:14px;background:#e8eef1;border-radius:8px;overflow:hidden}
+      .ped-barra div{height:100%;background:linear-gradient(90deg,#123E5C,#14A0B0)}
+      .ped-badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700}
+      .ped-open{background:#e3f6f8;color:#0e7e8c}.ped-closed{background:#e8eef1;color:#123E5C}
+      .ped-expired,.ped-cancelled{background:#f6e7e4;color:#9a3a2a}.ped-draft{background:#eee;color:#555}
+      .ped-ev{padding:8px 0 8px 14px;border-left:3px solid #dce4e8;margin-left:4px;font-size:14px}
+      .ped-ev small{color:#7a8b95;display:block}
+      .ped-resp{border:1px solid #dce4e8;border-radius:12px;padding:12px 14px;margin-bottom:10px}
+      .ped-resp.adj{border-color:#14A0B0;background:#f0fafb}
+      .ped-cam-list label{display:flex;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid #eef2f4;margin:0;cursor:pointer}
+      .ped-cam-list{max-height:340px;overflow:auto;border:1px solid #dce4e8;border-radius:10px}
+      .ped-ok{color:#1f8a4c}.ped-mal{color:#b0472f}
+    </style>
+  </template>
+
+  <template id="pedido_estado_badge" name="Pedido - estado">
+    <span t-attf-class="ped-badge ped-#{p.state}" t-esc="dict(p._fields['state'].selection).get(p.state)"/>
+  </template>
+
+  <!-- ================================================================
+       EMPACADORA · lista de pedidos
+       ================================================================ -->
+  <template id="pedido_lista" name="Mis pedidos de camarón">
+    <t t-call="website.layout">
+      <t t-call="shrimp_pedido.pedido_estilos"/>
+      <div class="shrimp-bg"><div class="shrimp-page py-4">
+        <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+          <div>
+            <h2 class="mb-1">Pedidos de camarón</h2>
+            <p class="text-muted mb-0">Pide la talla, el gramaje y el precio que necesitas a las camaroneras que elijas. Les llega por WhatsApp y por correo, y responden en un toque.</p>
+          </div>
+          <a href="/packer/pedidos/new" class="btn btn-primary btn-lg"><i class="fa fa-bullhorn me-1"/> Nuevo pedido</a>
+        </div>
+        <t t-if="error"><div class="alert alert-danger" t-esc="error"/></t>
+        <t t-if="not pedidos">
+          <div class="ped-card text-center py-5">
+            <div class="ped-big mb-2">Todavía no has hecho pedidos</div>
+            <p class="text-muted">Publica el primero: en un minuto les llega a tus camaroneras.</p>
+            <a href="/packer/pedidos/new" class="btn btn-primary">Hacer un pedido</a>
+          </div>
+        </t>
+        <t t-foreach="pedidos" t-as="p">
+          <a t-attf-href="/packer/pedidos/#{p.uuid_ref}" class="text-decoration-none text-reset">
+            <div class="ped-card">
+              <div class="d-flex justify-content-between flex-wrap gap-2">
+                <div>
+                  <div class="ped-kicker"><t t-esc="p.name"/> · <t t-esc="local(p.published_date or p.create_date)"/></div>
+                  <div class="fw-bold fs-5" t-esc="p.resumen()"/>
+                  <div class="text-muted small">Entrega <t t-esc="p.entrega_texto()"/> · <t t-esc="len(p.invitacion_ids)"/> invitada(s) · <t t-esc="len(p.respuesta_ids.filtered(lambda r: r.state != 'replaced'))"/> respuesta(s)</div>
+                </div>
+                <div class="text-end">
+                  <t t-call="shrimp_pedido.pedido_estado_badge"/>
+                  <div class="small mt-1"><t t-esc="'{:,.0f}'.format(p.awarded_lb)"/> de <t t-esc="'{:,.0f}'.format(p.qty_lb)"/> lb</div>
+                </div>
+              </div>
+              <t t-set="ancho" t-value="'{:.0f}'.format(min(100, p.coverage_pct))"/>
+              <div class="ped-barra mt-2"><div t-attf-style="width:#{ancho}%"/></div>
+            </div>
+          </a>
+        </t>
+      </div></div>
+    </t>
+  </template>
+
+  <!-- ================================================================
+       EMPACADORA · nuevo pedido
+       ================================================================ -->
+  <template id="pedido_nuevo" name="Nuevo pedido de camarón">
+    <t t-call="website.layout">
+      <t t-call="shrimp_pedido.pedido_estilos"/>
+      <div class="shrimp-bg"><div class="shrimp-page py-4" style="max-width:880px">
+        <a href="/packer/pedidos" class="small">← Mis pedidos</a>
+        <h2 class="mt-2 mb-1">Nuevo pedido de camarón</h2>
+        <p class="text-muted">Lo que pidas aquí les llega a las camaroneras que elijas. Solo ellas lo ven, y ninguna sabe a quién más se lo enviaste.</p>
+        <t t-if="error"><div class="alert alert-danger" t-esc="error"/></t>
+        <form action="/packer/pedidos/create" method="post">
+          <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+
+          <div class="ped-card">
+            <div class="ped-kicker mb-2">1 · Qué camarón necesitas</div>
+            <div class="row g-3">
+              <div class="col-6 col-md-4">
+                <label class="form-label">Presentación</label>
+                <select name="presentation" id="ped_pres" class="form-select">
+                  <option value="entero" t-att-selected="v.get('presentation', 'entero') == 'entero'">Entero</option>
+                  <option value="cola" t-att-selected="v.get('presentation') == 'cola'">Cola</option>
+                </select>
+              </div>
+              <div class="col-6 col-md-4">
+                <label class="form-label">Talla *</label>
+                <select name="size_grade_id" id="ped_talla" class="form-select" required="required">
+                  <option value="">— elige —</option>
+                  <t t-foreach="tallas" t-as="g">
+                    <option t-att-value="g.id" t-att-data-pres="g.presentation"
+                            t-att-selected="str(g.id) == str(v.get('size_grade_id'))" t-esc="g.name"/>
+                  </t>
+                </select>
+              </div>
+              <div class="col-6 col-md-2">
+                <label class="form-label">Gramos desde</label>
+                <input type="number" step="0.1" min="0" name="grams_min" class="form-control" t-att-value="v.get('grams_min')"/>
+              </div>
+              <div class="col-6 col-md-2">
+                <label class="form-label">Gramos hasta</label>
+                <input type="number" step="0.1" min="0" name="grams_max" class="form-control" t-att-value="v.get('grams_max')"/>
+              </div>
+              <div class="col-6 col-md-4">
+                <label class="form-label">Libras que necesitas *</label>
+                <input type="number" step="1" min="1" name="qty_lb" class="form-control" required="required" t-att-value="v.get('qty_lb')" placeholder="20000"/>
+              </div>
+              <div class="col-6 col-md-4">
+                <label class="form-label">Mínimo por camaronera (lb)</label>
+                <input type="number" step="1" min="0" name="min_lb" class="form-control" t-att-value="v.get('min_lb')" placeholder="0 = sin mínimo"/>
+              </div>
+              <div class="col-12 col-md-4">
+                <label class="form-label">Precio por libra (USD) *</label>
+                <input type="number" step="0.01" min="0.01" name="price_per_lb" class="form-control" required="required" t-att-value="v.get('price_per_lb')" placeholder="3.20"/>
+              </div>
+              <div class="col-12">
+                <label class="form-label">Condiciones de calidad <span class="text-muted">(opcional)</span></label>
+                <input type="text" name="quality_notes" class="form-control" t-att-value="v.get('quality_notes')" placeholder="Ej.: metabisulfito hasta 100 ppm, sin melanosis, sabor normal"/>
+              </div>
+            </div>
+          </div>
+
+          <div class="ped-card">
+            <div class="ped-kicker mb-2">2 · Entrega y pago</div>
+            <div class="row g-3">
+              <div class="col-6 col-md-3">
+                <label class="form-label">Entrega desde *</label>
+                <input type="date" name="delivery_from" class="form-control" required="required" t-att-value="v.get('delivery_from') or manana"/>
+              </div>
+              <div class="col-6 col-md-3">
+                <label class="form-label">Entrega hasta</label>
+                <input type="date" name="delivery_to" class="form-control" t-att-value="v.get('delivery_to')"/>
+              </div>
+              <div class="col-12 col-md-6">
+                <label class="form-label">Lugar de entrega</label>
+                <input type="text" name="delivery_place" class="form-control" t-att-value="v.get('delivery_place')" placeholder="Ej.: Planta Durán, km 7.5 vía Durán–Tambo"/>
+              </div>
+              <div class="col-12 col-md-6">
+                <label class="form-label">Transporte</label>
+                <select name="transport" class="form-select">
+                  <option value="packer" t-att-selected="v.get('transport', 'packer') == 'packer'">Pongo el camión yo (empacadora)</option>
+                  <option value="farmer" t-att-selected="v.get('transport') == 'farmer'">Pone el camión la camaronera</option>
+                </select>
+              </div>
+              <div class="col-6 col-md-3">
+                <label class="form-label">Días de pago</label>
+                <input type="number" step="1" min="0" name="payment_days" class="form-control" t-att-value="v.get('payment_days', 8)"/>
+              </div>
+              <div class="col-6 col-md-3">
+                <label class="form-label">Anticipo (%)</label>
+                <input type="number" step="1" min="0" max="100" name="advance_pct" class="form-control" t-att-value="v.get('advance_pct', 0)"/>
+              </div>
+              <div class="col-12">
+                <label class="form-label">Notas de pago <span class="text-muted">(opcional)</span></label>
+                <input type="text" name="payment_notes" class="form-control" t-att-value="v.get('payment_notes')" placeholder="Ej.: transferencia a la cuenta registrada"/>
+              </div>
+            </div>
+          </div>
+
+          <div class="ped-card">
+            <div class="ped-kicker mb-2">3 · Cómo se responde</div>
+            <div class="row g-3 align-items-end">
+              <div class="col-12 col-md-4">
+                <label class="form-label">Pueden responder hasta</label>
+                <select name="horas" class="form-select">
+                  <t t-foreach="horas" t-as="h">
+                    <option t-att-value="h[0]" t-att-selected="str(h[0]) == str(v.get('horas', 4))">Dentro de <t t-esc="h[1]"/></option>
+                  </t>
+                </select>
+              </div>
+              <div class="col-12 col-md-8">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" name="allow_counter" id="ped_contra" value="1"
+                         t-att-checked="v.get('allow_counter', '1') and 'checked'"/>
+                  <label class="form-check-label" for="ped_contra">Aceptar contraofertas (la camaronera puede proponer otro precio o cantidad)</label>
+                </div>
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" name="auto_assign" id="ped_auto" value="1"
+                         t-att-checked="v.get('auto_assign') and 'checked'"/>
+                  <label class="form-check-label" for="ped_auto">Asignar solo: cada «acepto» se adjudica al momento, por orden de llegada, hasta completar las libras</label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="ped-card">
+            <div class="ped-kicker mb-2">4 · A quién se lo mandas *</div>
+            <input type="search" id="ped_buscar" class="form-control mb-2" placeholder="Buscar camaronera…"/>
+            <div class="ped-cam-list">
+              <t t-if="proveedores">
+                <div class="px-3 py-2 small fw-bold text-muted bg-light">Tus proveedores</div>
+                <t t-foreach="proveedores" t-as="c"><t t-call="shrimp_pedido.pedido_cam_fila"/></t>
+              </t>
+              <div class="px-3 py-2 small fw-bold text-muted bg-light">Otras camaroneras</div>
+              <t t-foreach="otras" t-as="c"><t t-call="shrimp_pedido.pedido_cam_fila"/></t>
+            </div>
+            <div class="small text-muted mt-2"><i class="fa fa-whatsapp ped-ok"/> tiene celular para WhatsApp · <i class="fa fa-envelope-o"/> tiene correo</div>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-lg w-100 py-3"><i class="fa fa-paper-plane me-1"/> Publicar y avisar a las camaroneras</button>
+        </form>
+      </div></div>
+      <script type="text/javascript">
+        (function () {
+          var pres = document.getElementById('ped_pres'), talla = document.getElementById('ped_talla');
+          function filtrar() {
+            var p = pres.value;
+            Array.prototype.forEach.call(talla.options, function (o) {
+              if (!o.value) return;
+              var ok = o.getAttribute('data-pres') === p;
+              o.hidden = !ok; if (!ok &amp;&amp; o.selected) talla.value = '';
+            });
+          }
+          pres.addEventListener('change', filtrar); filtrar();
+          var buscar = document.getElementById('ped_buscar');
+          buscar.addEventListener('input', function () {
+            var q = buscar.value.toLowerCase();
+            document.querySelectorAll('.ped-cam-list label').forEach(function (l) {
+              l.style.display = l.textContent.toLowerCase().indexOf(q) &gt;= 0 ? '' : 'none';
+            });
+          });
+        })();
+      </script>
+    </t>
+  </template>
+
+  <template id="pedido_cam_fila" name="Pedido - fila de camaronera">
+    <label>
+      <input type="checkbox" name="camaroneras" t-att-value="c.uuid_ref"
+             t-att-checked="c.uuid_ref in (v.get('camaroneras') or []) and 'checked'"/>
+      <span class="flex-grow-1"><t t-esc="c.name"/>
+        <small class="text-muted" t-if="c.farm_ubicacion"> · <t t-esc="c.farm_ubicacion"/></small></span>
+      <i t-if="tel_ok(c)" class="fa fa-whatsapp ped-ok" title="Tiene celular"/>
+      <i t-if="c.email" class="fa fa-envelope-o text-muted" title="Tiene correo"/>
+    </label>
+  </template>
+
+  <!-- ================================================================
+       EMPACADORA · tablero del pedido (en vivo)
+       ================================================================ -->
+  <template id="pedido_tablero" name="Tablero del pedido">
+    <t t-call="website.layout">
+      <t t-call="shrimp_pedido.pedido_estilos"/>
+      <t t-set="p" t-value="pedido"/>
+      <div class="shrimp-bg"><div class="shrimp-page py-4">
+        <a href="/packer/pedidos" class="small">← Mis pedidos</a>
+        <t t-if="error"><div class="alert alert-danger mt-2" t-esc="error"/></t>
+        <t t-if="mensaje == 'publicado'">
+          <div class="alert alert-success mt-2">
+            <b>Pedido publicado.</b> Ya les llegó por correo. Para avisar por WhatsApp, toca el botón verde de cada camaronera: se abre WhatsApp con el mensaje listo y solo tienes que enviarlo.
+          </div>
+        </t>
+
+        <div class="ped-card mt-2">
+          <div class="d-flex justify-content-between flex-wrap gap-2">
+            <div>
+              <div class="ped-kicker"><t t-esc="p.name"/> · publicado <t t-esc="local(p.published_date)"/></div>
+              <div class="ped-big" t-esc="p.resumen()"/>
+              <div class="text-muted">Entrega <t t-esc="p.entrega_texto()"/><t t-if="p.delivery_place"> en <t t-esc="p.delivery_place"/></t> · <t t-esc="p.condiciones_pago()"/></div>
+            </div>
+            <div class="text-end">
+              <t t-call="shrimp_pedido.pedido_estado_badge"/>
+              <div class="small mt-1" t-if="p.state == 'open'">Responden hasta <b t-esc="local(p.deadline)"/><br/><span id="ped_cuenta" t-att-data-limite="p.deadline.isoformat() + 'Z'" class="text-muted"/></div>
+            </div>
+          </div>
+          <div class="mt-3 d-flex justify-content-between small"><span><b t-esc="'{:,.0f}'.format(p.awarded_lb)"/> de <t t-esc="'{:,.0f}'.format(p.qty_lb)"/> lb adjudicadas</span><span>Faltan <b t-esc="'{:,.0f}'.format(p.remaining_lb)"/> lb</span></div>
+          <t t-set="ancho" t-value="'{:.0f}'.format(min(100, p.coverage_pct))"/>
+          <div class="ped-barra mt-1"><div t-attf-style="width:#{ancho}%"/></div>
+          <div class="mt-3 d-flex gap-2 flex-wrap" t-if="p.state == 'open'">
+            <form t-attf-action="/packer/pedidos/#{p.uuid_ref}/cerrar" method="post" onsubmit="return confirm('¿Cerrar el pedido? Las respuestas sin adjudicar quedan sin efecto.');">
+              <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+              <button class="btn btn-outline-secondary btn-sm">Cerrar el pedido</button>
+            </form>
+            <form t-if="not p.awarded_lb" t-attf-action="/packer/pedidos/#{p.uuid_ref}/cancelar" method="post" onsubmit="return confirm('¿Cancelar el pedido? Se avisa a todas las camaroneras.');">
+              <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+              <button class="btn btn-outline-danger btn-sm">Cancelar</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="row g-3">
+          <div class="col-lg-7">
+            <h4 class="mt-2">Respuestas</h4>
+            <t t-set="respuestas" t-value="p.respuesta_ids.filtered(lambda r: r.state != 'replaced').sorted(lambda r: (r.state != 'pending', r.state != 'awarded', r.id))"/>
+            <t t-if="not respuestas"><div class="ped-card text-muted">Todavía no responde nadie. La página se actualiza sola.</div></t>
+            <t t-foreach="respuestas" t-as="r">
+              <div t-attf-class="ped-resp #{'adj' if r.state == 'awarded' else ''}">
+                <div class="d-flex justify-content-between flex-wrap gap-2">
+                  <div>
+                    <b t-esc="r.farmer_partner_id.name"/>
+                    <span class="ped-badge ped-open ms-1" t-if="r.kind == 'accept'">Acepta</span>
+                    <span class="ped-badge ped-closed ms-1" t-if="r.kind == 'counter'">Contraoferta</span>
+                    <span class="ped-badge ped-expired ms-1" t-if="r.kind == 'none'">No tiene</span>
+                    <div class="small text-muted">
+                      <t t-esc="local(r.create_date)"/>
+                      <t t-if="r.kind != 'none'"> · <b t-esc="'{:,.0f}'.format(r.qty_lb)"/> lb a <b>$<t t-esc="'{:.2f}'.format(r.price_per_lb)"/></b>/lb</t>
+                      <t t-if="r.delivery_date"> · entrega <t t-esc="r.delivery_date.strftime('%d/%m/%Y')"/></t>
+                    </div>
+                    <div class="small" t-if="r.note">«<t t-esc="r.note"/>»</div>
+                  </div>
+                  <div class="text-end small"><b t-esc="dict(r._fields['state'].selection).get(r.state)"/></div>
+                </div>
+
+                <t t-if="r.state == 'pending' and r.kind != 'none' and p.state == 'open'">
+                  <div class="d-flex gap-2 flex-wrap mt-2 align-items-end">
+                    <form t-attf-action="/packer/pedidos/#{p.uuid_ref}/adjudicar" method="post" class="d-flex gap-2 align-items-end">
+                      <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                      <input type="hidden" name="respuesta" t-att-value="r.uuid_ref"/>
+                      <div><label class="small text-muted mb-0">Libras a adjudicar</label>
+                        <input type="number" step="1" min="1" name="lb" class="form-control form-control-sm" style="width:130px"
+                               t-att-value="'{:.0f}'.format(min(r.qty_lb, p.remaining_lb))"/></div>
+                      <button class="btn btn-primary btn-sm">Adjudicar</button>
+                    </form>
+                    <form t-attf-action="/packer/pedidos/#{p.uuid_ref}/rechazar" method="post">
+                      <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                      <input type="hidden" name="respuesta" t-att-value="r.uuid_ref"/>
+                      <button class="btn btn-outline-secondary btn-sm">No aceptar</button>
+                    </form>
+                  </div>
+                </t>
+
+                <t t-if="r.state == 'awarded'">
+                  <div class="mt-2 small">
+                    Adjudicadas <b t-esc="'{:,.0f}'.format(r.awarded_lb)"/> lb a $<t t-esc="'{:.2f}'.format(r.awarded_price)"/> = <b>$<t t-esc="'{:,.2f}'.format(r.awarded_amount)"/></b>
+                    · Compra <b t-esc="r.transaction_id.name"/>
+                    · <a t-attf-href="/marketplace/verifications/pending/#{r.transaction_id.uuid_ref}">Registrar la liquidación de planta</a>
+                  </div>
+                  <div class="mt-2 p-2 rounded" style="background:#fff;border:1px dashed #b9d9df">
+                    <div class="small">
+                      <b>Pago:</b> vence el <t t-esc="r.payment_due_date and r.payment_due_date.strftime('%d/%m/%Y')"/>
+                      <t t-if="r.advance_amount"> · anticipo $<t t-esc="'{:,.2f}'.format(r.advance_amount)"/></t>
+                      · <b t-attf-class="#{'ped-mal' if r.es_vencido() else ('ped-ok' if r.payment_state == 'confirmed' else '')}"
+                           t-esc="('Atrasado' if r.es_vencido() else dict(r._fields['payment_state'].selection).get(r.payment_state))"/>
+                      <t t-if="r.payment_state != 'pending'"> · $<t t-esc="'{:,.2f}'.format(r.payment_amount)"/> el <t t-esc="r.payment_date and r.payment_date.strftime('%d/%m/%Y')"/>
+                        <a t-if="r.payment_proof_id" t-attf-href="/packer/pedidos/#{p.uuid_ref}/comprobante/#{r.uuid_ref}" target="_blank"> · ver comprobante</a></t>
+                    </div>
+                    <form t-if="r.payment_state != 'confirmed'" t-attf-action="/packer/pedidos/#{p.uuid_ref}/pago" method="post" enctype="multipart/form-data" class="row g-2 mt-1 align-items-end">
+                      <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                      <input type="hidden" name="respuesta" t-att-value="r.uuid_ref"/>
+                      <div class="col-6 col-md-3"><label class="small text-muted mb-0">Fecha</label><input type="date" name="fecha" class="form-control form-control-sm" t-att-value="hoy"/></div>
+                      <div class="col-6 col-md-3"><label class="small text-muted mb-0">Monto</label><input type="number" step="0.01" name="monto" class="form-control form-control-sm" t-att-value="'{:.2f}'.format(r.payment_amount or r.awarded_amount)"/></div>
+                      <div class="col-6 col-md-3"><label class="small text-muted mb-0">Referencia</label><input type="text" name="referencia" class="form-control form-control-sm" placeholder="N.º de transferencia"/></div>
+                      <div class="col-6 col-md-3"><label class="small text-muted mb-0">Comprobante</label><input type="file" name="comprobante" accept=".pdf,image/*" class="form-control form-control-sm"/></div>
+                      <div class="col-12"><button class="btn btn-outline-primary btn-sm"><t t-if="r.payment_state == 'declared'">Corregir el pago</t><t t-else="">Registrar el pago</t></button></div>
+                    </form>
+                  </div>
+                </t>
+              </div>
+            </t>
+          </div>
+
+          <div class="col-lg-5">
+            <h4 class="mt-2">Camaroneras invitadas</h4>
+            <div class="ped-card p-0">
+              <t t-foreach="p.invitacion_ids" t-as="inv">
+                <div class="d-flex justify-content-between align-items-center gap-2 px-3 py-2" style="border-bottom:1px solid #eef2f4">
+                  <div>
+                    <div class="fw-bold" t-esc="inv.partner_id.name"/>
+                    <div class="small text-muted">
+                      <t t-esc="inv.estado_texto()"/>
+                      <t t-if="inv.email_sent"> · <i class="fa fa-envelope-o"/> correo</t>
+                      <t t-if="inv.whatsapp_date"> · <i class="fa fa-whatsapp"/> WhatsApp</t>
+                    </div>
+                  </div>
+                  <a t-if="p.state == 'open'" t-attf-href="/packer/pedidos/#{p.uuid_ref}/whatsapp/#{inv.uuid_ref}" target="_blank"
+                     class="btn btn-sm" style="background:#25D366;color:#fff;white-space:nowrap"
+                     t-att-title="'Abrir WhatsApp con el mensaje para ' + (inv.partner_id.name or '')">
+                    <i class="fa fa-whatsapp"/> <t t-if="inv.telefono()">Enviar</t><t t-else="">Elegir contacto</t>
+                  </a>
+                </div>
+              </t>
+            </div>
+
+            <h4 class="mt-3">Historial</h4>
+            <div class="ped-card">
+              <t t-foreach="p.evento_ids" t-as="e">
+                <div class="ped-ev"><small><t t-esc="local(e.create_date)"/></small><t t-esc="e.text"/></div>
+              </t>
+            </div>
+          </div>
+        </div>
+      </div></div>
+      <script type="text/javascript">
+        (function () {
+          var cuenta = document.getElementById('ped_cuenta');
+          if (cuenta) {
+            var limite = new Date(cuenta.getAttribute('data-limite'));
+            var pintar = function () {
+              var s = Math.max(0, Math.floor((limite - new Date()) / 1000));
+              var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+              cuenta.textContent = s ? ('quedan ' + h + ' h ' + m + ' min') : 'se cumplió el plazo';
+            };
+            pintar(); setInterval(pintar, 30000);
+          }
+          // En vivo: si llega una respuesta o cambia algo, se recarga sola
+          // (salvo que la empacadora esté escribiendo en un formulario).
+          var firma = <t t-out="json_firma"/>;
+          setInterval(function () {
+            var activo = document.activeElement;
+            if (activo &amp;&amp; (activo.tagName === 'INPUT' || activo.tagName === 'TEXTAREA' || activo.tagName === 'SELECT')) return;
+            fetch(window.location.pathname + '/estado', {credentials: 'same-origin'})
+              .then(function (r) { return r.json(); })
+              .then(function (d) { if (d.firma !== firma) window.location.replace(window.location.pathname); })
+              .catch(function () {});
+          }, 15000);
+        })();
+      </script>
+    </t>
+  </template>
+
+  <!-- ================================================================
+       CAMARONERA · responder (enlace secreto, sin usuario ni clave)
+       ================================================================ -->
+  <template id="pedido_responder" name="Responder un pedido de camarón">
+    <t t-call="website.layout">
+      <t t-call="shrimp_pedido.pedido_estilos"/>
+      <t t-set="p" t-value="pedido"/>
+      <div class="shrimp-bg"><div class="shrimp-page py-3" style="max-width:560px">
+        <t t-if="error"><div class="alert alert-danger" t-esc="error"/></t>
+        <t t-if="mensaje == 'respondido'"><div class="alert alert-success"><b>¡Listo!</b> Tu respuesta le llegó a la empacadora. Te avisaremos si te adjudica.</div></t>
+        <t t-if="mensaje == 'pago'"><div class="alert alert-success"><b>Gracias.</b> Quedó confirmado que recibiste el pago.</div></t>
+
+        <div class="ped-card">
+          <div class="ped-kicker">Pedido <t t-esc="p.name"/> · para <t t-esc="inv.partner_id.name"/></div>
+          <div class="mt-1 text-muted"><b t-esc="p.packer_partner_id.name"/> necesita</div>
+          <div class="ped-big mb-2" t-esc="p.resumen()"/>
+          <div class="ped-dato"><span>Libras</span><span><t t-esc="'{:,.0f}'.format(p.qty_lb)"/> lb<t t-if="p.min_lb"> (mínimo <t t-esc="'{:,.0f}'.format(p.min_lb)"/> lb)</t></span></div>
+          <div class="ped-dato"><span>Precio</span><span>$<t t-esc="'{:.2f}'.format(p.price_per_lb)"/> por libra</span></div>
+          <div class="ped-dato" t-if="p.grams_min or p.grams_max"><span>Gramaje</span><span><t t-esc="'{:g}'.format(p.grams_min)" t-if="p.grams_min"/><t t-if="p.grams_min and p.grams_max"> a </t><t t-esc="'{:g}'.format(p.grams_max)" t-if="p.grams_max"/> g</span></div>
+          <div class="ped-dato"><span>Entrega</span><span><t t-esc="p.entrega_texto()"/><t t-if="p.delivery_place"><br/><t t-esc="p.delivery_place"/></t></span></div>
+          <div class="ped-dato"><span>Transporte</span><span t-esc="dict(p._fields['transport'].selection).get(p.transport)"/></div>
+          <div class="ped-dato"><span>Pago</span><span t-esc="p.condiciones_pago()"/></div>
+          <div class="ped-dato" t-if="p.quality_notes"><span>Calidad</span><span t-esc="p.quality_notes"/></div>
+          <div class="ped-dato"><span>Responder hasta</span><span><t t-esc="local(p.deadline)"/></span></div>
+          <div class="ped-dato" t-if="reputacion['pagados']"><span>Cómo paga esta empacadora</span><span class="ped-ok"><t t-esc="reputacion['a_tiempo']"/> de <t t-esc="reputacion['pagados']"/> pagos a tiempo</span></div>
+        </div>
+
+        <!-- Adjudicaciones y pagos -->
+        <t t-foreach="mias.filtered(lambda r: r.state == 'awarded')" t-as="r">
+          <div class="ped-card" style="border-color:#14A0B0;background:#f0fafb">
+            <div class="ped-big" style="color:#0e7e8c">¡Te adjudicaron <t t-esc="'{:,.0f}'.format(r.awarded_lb)"/> lb!</div>
+            <div>A $<t t-esc="'{:.2f}'.format(r.awarded_price)"/> por libra: <b>$<t t-esc="'{:,.2f}'.format(r.awarded_amount)"/></b> · compra <t t-esc="r.transaction_id.name"/></div>
+            <div class="small text-muted mt-1">En la planta se registra la liquidación (peso, basura y clases) y tú la confirmas desde «Mis ventas».</div>
+            <div class="mt-2 p-2 rounded" style="background:#fff">
+              <div><b>Pago:</b> vence el <t t-esc="r.payment_due_date and r.payment_due_date.strftime('%d/%m/%Y')"/> ·
+                <b t-esc="dict(r._fields['payment_state'].selection).get(r.payment_state)"/></div>
+              <t t-if="r.payment_state != 'pending'">
+                <div class="small">La empacadora registró $<t t-esc="'{:,.2f}'.format(r.payment_amount)"/> el <t t-esc="r.payment_date and r.payment_date.strftime('%d/%m/%Y')"/><t t-if="r.payment_ref"> (ref. <t t-esc="r.payment_ref"/>)</t>.
+                  <a t-if="r.payment_proof_id" t-attf-href="/pedido/#{inv.token}/comprobante/#{r.uuid_ref}" target="_blank">Ver comprobante</a></div>
+              </t>
+              <form t-if="r.payment_state == 'declared'" t-attf-action="/pedido/#{inv.token}/confirmar-pago" method="post" class="mt-2">
+                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                <input type="hidden" name="respuesta" t-att-value="r.uuid_ref"/>
+                <button class="ped-btn ped-si">Confirmo que recibí el pago</button>
+              </form>
+            </div>
+          </div>
+        </t>
+
+        <!-- Mi respuesta actual -->
+        <t t-if="actual and actual.state in ('pending', 'rejected', 'declined')">
+          <div class="ped-card">
+            <div class="ped-kicker">Tu respuesta</div>
+            <div class="fs-5 fw-bold">
+              <t t-if="actual.kind == 'accept'">Aceptaste: <t t-esc="'{:,.0f}'.format(actual.qty_lb)"/> lb</t>
+              <t t-if="actual.kind == 'counter'">Contraoferta: <t t-esc="'{:,.0f}'.format(actual.qty_lb)"/> lb a $<t t-esc="'{:.2f}'.format(actual.price_per_lb)"/></t>
+              <t t-if="actual.kind == 'none'">Respondiste que no tienes</t>
+            </div>
+            <div class="small text-muted" t-esc="dict(actual._fields['state'].selection).get(actual.state)"/>
+            <div class="small mt-1" t-if="abierto and actual.state in ('pending', 'rejected', 'declined')">Puedes cambiar tu respuesta mientras el pedido siga abierto.</div>
+          </div>
+        </t>
+
+        <!-- Responder -->
+        <t t-if="abierto and not mias.filtered(lambda r: r.state == 'awarded')">
+          <div class="ped-card">
+            <div class="ped-kicker mb-2">Responde en un toque</div>
+            <button type="button" class="ped-btn ped-si" onclick="pedAbrir('acepto')">✅ Acepto</button>
+            <button t-if="p.allow_counter" type="button" class="ped-btn ped-contra" onclick="pedAbrir('contra')">💬 Hago una contraoferta</button>
+            <form t-attf-action="/pedido/#{inv.token}/responder" method="post">
+              <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+              <input type="hidden" name="kind" value="none"/>
+              <button class="ped-btn ped-no">❌ No tengo</button>
+            </form>
+
+            <form id="ped_acepto" t-attf-action="/pedido/#{inv.token}/responder" method="post" style="display:none" class="mt-2">
+              <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+              <input type="hidden" name="kind" value="accept"/>
+              <label class="form-label fw-bold">¿Cuántas libras puedes entregar?</label>
+              <input type="number" name="qty" step="1" min="1" class="form-control form-control-lg mb-2" t-att-value="'{:.0f}'.format(p.qty_lb)" required="required"/>
+              <label class="form-label">¿Qué día puedes entregar?</label>
+              <input type="date" name="delivery_date" class="form-control form-control-lg mb-2" t-att-value="p.delivery_from"/>
+              <input type="text" name="note" class="form-control mb-2" placeholder="Nota para la empacadora (opcional)"/>
+              <button class="ped-btn ped-si">Enviar: acepto a $<t t-esc="'{:.2f}'.format(p.price_per_lb)"/>/lb</button>
+            </form>
+
+            <form id="ped_contra" t-if="p.allow_counter" t-attf-action="/pedido/#{inv.token}/responder" method="post" style="display:none" class="mt-2">
+              <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+              <input type="hidden" name="kind" value="counter"/>
+              <label class="form-label fw-bold">Libras que puedes entregar</label>
+              <input type="number" name="qty" step="1" min="1" class="form-control form-control-lg mb-2" t-att-value="'{:.0f}'.format(p.qty_lb)" required="required"/>
+              <label class="form-label fw-bold">Tu precio por libra (USD)</label>
+              <input type="number" name="price" step="0.01" min="0.01" class="form-control form-control-lg mb-2" t-att-value="'{:.2f}'.format(p.price_per_lb)" required="required"/>
+              <label class="form-label">¿Qué día puedes entregar?</label>
+              <input type="date" name="delivery_date" class="form-control form-control-lg mb-2" t-att-value="p.delivery_from"/>
+              <input type="text" name="note" class="form-control mb-2" placeholder="Nota para la empacadora (opcional)"/>
+              <button class="ped-btn ped-contra">Enviar contraoferta</button>
+            </form>
+          </div>
+        </t>
+        <t t-if="not abierto and not mias.filtered(lambda r: r.state == 'awarded')">
+          <div class="ped-card text-muted">Este pedido ya no recibe respuestas.</div>
+        </t>
+
+        <div class="ped-card" t-if="historial">
+          <div class="ped-kicker mb-1">Historial</div>
+          <t t-foreach="historial" t-as="e">
+            <div class="ped-ev"><small><t t-esc="local(e.create_date)"/></small><t t-esc="e.text"/></div>
+          </t>
+        </div>
+        <p class="small text-muted text-center">CamaronMarket · el marketplace del camarón ecuatoriano</p>
+      </div></div>
+      <script type="text/javascript">
+        function pedAbrir(cual) {
+          ['ped_acepto', 'ped_contra'].forEach(function (id) {
+            var f = document.getElementById(id);
+            if (f) f.style.display = (id === 'ped_' + cual) ? 'block' : 'none';
+          });
+          var f = document.getElementById('ped_' + cual);
+          if (f) f.scrollIntoView({behavior: 'smooth', block: 'center'});
+        }
+      </script>
+    </t>
+  </template>
+
+  <!-- ================================================================
+       CAMARONERA con cuenta · pedidos recibidos
+       ================================================================ -->
+  <template id="pedido_recibidos" name="Pedidos recibidos">
+    <t t-call="website.layout">
+      <t t-call="shrimp_pedido.pedido_estilos"/>
+      <div class="shrimp-bg"><div class="shrimp-page py-4">
+        <h2 class="mb-1">Pedidos recibidos</h2>
+        <p class="text-muted">Lo que te piden las empacadoras. Responde en un toque.</p>
+        <t t-if="not invitaciones"><div class="ped-card text-muted">Todavía no te han enviado pedidos.</div></t>
+        <t t-foreach="invitaciones" t-as="inv">
+          <t t-set="p" t-value="inv.pedido_id"/>
+          <a t-attf-href="/pedido/#{inv.token}" class="text-decoration-none text-reset">
+            <div class="ped-card">
+              <div class="d-flex justify-content-between flex-wrap gap-2">
+                <div>
+                  <div class="ped-kicker"><t t-esc="p.name"/> · <t t-esc="p.packer_partner_id.name"/></div>
+                  <div class="fw-bold fs-5" t-esc="p.resumen()"/>
+                  <div class="small text-muted">Entrega <t t-esc="p.entrega_texto()"/> · responder hasta <t t-esc="local(p.deadline)"/> · <t t-esc="inv.estado_texto()"/></div>
+                </div>
+                <div><t t-call="shrimp_pedido.pedido_estado_badge"/></div>
+              </div>
+            </div>
+          </a>
+        </t>
+      </div></div>
+    </t>
+  </template>
+
+</odoo>
